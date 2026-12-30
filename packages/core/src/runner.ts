@@ -7,10 +7,20 @@ import { createQuestState, type GameState, type QuestState, type Token } from ".
 /** Available in every modern runtime, but not part of the ES library types. */
 declare function structuredClone<T>(value: T): T;
 
+/** Something that happens in the game world while quests are running. */
+export type WorldEvent =
+  | { type: "talk"; characterId: string }
+  | { type: "reach"; locationId: string }
+  | { type: "defeat"; characterId: string }
+  | { type: "pickUp"; itemId: string; count: number };
+
 export type Command =
   | { type: "startQuest"; questId: string }
   | { type: "continue"; questId: string; tokenId: number }
   | { type: "choose"; questId: string; tokenId: number; optionId: string }
+  | { type: "event"; event: WorldEvent }
+  /** Completes an objective by hand. The only way to finish a custom one. */
+  | { type: "completeObjective"; questId: string; tokenId: number }
   /** Executes a single node. */
   | { type: "step" };
 
@@ -41,6 +51,11 @@ export function isReady(state: GameState, quest: Quest, token: Token): boolean {
     case "action":
     case "end":
       return true;
+    case "objective": {
+      const target = "count" in node.data ? node.data.count : 1;
+      if (token.progress >= target) return true;
+      return node.data.kind === "collect" && (state.inventory[node.data.itemId] ?? 0) >= target;
+    }
     default:
       return false;
   }
@@ -94,6 +109,13 @@ class Execution {
         }
         return this.leave(quest, token, command.optionId);
       }
+      case "event":
+        return this.worldEvent(command.event);
+      case "completeObjective": {
+        const { token, node } = this.waitingOn(command, "objective");
+        token.progress = "count" in node.data ? node.data.count : 1;
+        return;
+      }
     }
   }
 
@@ -134,7 +156,7 @@ class Execution {
     this.state.quests[quest.id] = {
       ...createQuestState(),
       status: "active",
-      tokens: [{ id: this.state.nextTokenId++, nodeId: start.id }],
+      tokens: [{ id: this.state.nextTokenId++, nodeId: start.id, progress: 0 }],
       visitedNodes: [start.id],
     };
     this.note("info", `Quest started: ${quest.name}`, quest, start.id);
@@ -159,6 +181,9 @@ class Execution {
           const warning = applyEffect(this.state, effect);
           if (warning) this.note("warning", warning, quest, node.id);
         }
+        return this.leave(quest, token, OUT);
+      case "objective":
+        this.note("info", `Objective done: ${node.data.title}`, quest, node.id);
         return this.leave(quest, token, OUT);
       case "end":
         questState.status = node.data.outcome;
@@ -185,6 +210,7 @@ class Execution {
     const moved = edges.map((edge) => ({
       id: this.state.nextTokenId++,
       nodeId: edge.target,
+      progress: 0,
     }));
     this.replace(quest, token, moved);
   }
@@ -192,6 +218,27 @@ class Execution {
   private replace(quest: Quest, token: Token, replacements: Token[]) {
     const { tokens } = this.questState(quest);
     tokens.splice(tokens.indexOf(token), 1, ...replacements);
+  }
+
+  /** Only objectives that are active when the event happens count it. */
+  private worldEvent(event: WorldEvent) {
+    if (event.type === "pickUp") {
+      const { inventory } = this.state;
+      inventory[event.itemId] = (inventory[event.itemId] ?? 0) + event.count;
+      return;
+    }
+    for (const quest of this.project.quests) {
+      for (const token of this.questState(quest).tokens) {
+        const node = findNode(quest, token.nodeId);
+        if (node?.type !== "objective") continue;
+        const { data } = node;
+        const matches =
+          event.type === "reach"
+            ? data.kind === "reach" && data.locationId === event.locationId
+            : data.kind === event.type && data.characterId === event.characterId;
+        if (matches) token.progress++;
+      }
+    }
   }
 }
 

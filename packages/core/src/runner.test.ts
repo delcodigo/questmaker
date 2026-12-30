@@ -171,3 +171,45 @@ describe("dialogue", () => {
     expect(game.do({ type: "choose", ...at, optionId: "no" }).at()).toEqual(["n"]);
   });
 });
+
+describe("objectives", () => {
+  const objective = (data: Extract<NodeSpec, { type: "objective" }>["data"]) =>
+    new Game(graph({ s: start, o: { type: "objective", data }, e: end }, ["s>o", "o>e"])).do(
+      begin,
+      step,
+    );
+
+  it("counts matching world events", () => {
+    const game = objective({ kind: "defeat", title: "", characterId: "wolf", count: 2 });
+    game.do({ type: "event", event: { type: "defeat", characterId: "wolf" } });
+    game.do({ type: "event", event: { type: "defeat", characterId: "bear" } });
+    game.do({ type: "event", event: { type: "talk", characterId: "wolf" } });
+    expect(() => game.do(step)).toThrow(CommandError);
+    game.do({ type: "event", event: { type: "defeat", characterId: "wolf" } }, step);
+    expect(game.at()).toEqual(["e"]);
+  });
+
+  it("completes talk and reach objectives", () => {
+    const talk = objective({ kind: "talk", title: "", characterId: "guard" });
+    talk.do({ type: "event", event: { type: "talk", characterId: "guard" } }, step);
+    expect(talk.at()).toEqual(["e"]);
+    const reach = objective({ kind: "reach", title: "", locationId: "forest" });
+    reach.do({ type: "event", event: { type: "reach", locationId: "forest" } }, step);
+    expect(reach.at()).toEqual(["e"]);
+  });
+
+  it("counts items already held towards collecting", () => {
+    const game = objective({ kind: "collect", title: "", itemId: "pelt", count: 3 });
+    game.do({ type: "event", event: { type: "pickUp", itemId: "pelt", count: 2 } });
+    expect(() => game.do(step)).toThrow(CommandError);
+    game.do({ type: "event", event: { type: "pickUp", itemId: "pelt", count: 1 } }, step);
+    expect(game.at()).toEqual(["e"]);
+  });
+
+  it("can be completed by hand", () => {
+    const game = objective({ kind: "custom", title: "Solve the riddle" });
+    game.do({ type: "completeObjective", ...game.on("o") }, step);
+    expect(game.at()).toEqual(["e"]);
+    expect(game.log.at(-1)!.message).toBe("Objective done: Solve the riddle");
+  });
+});

@@ -6,6 +6,8 @@ import type { Project } from "./project";
 export interface Token {
   id: number;
   nodeId: string;
+  /** Matching world events seen while waiting on an objective. */
+  progress: number;
 }
 
 export interface QuestState {
