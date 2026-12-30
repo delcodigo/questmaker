@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { QuestNode } from "./graph";
 import type { ConditionGroup } from "./logic";
 import { createProject, type Project } from "./project";
+import { sampleProject } from "./sample";
 import { availableOptions, CommandError, type Command, dispatch, type LogEntry } from "./runner";
 import { createState, type GameState } from "./state";
 
@@ -81,6 +82,7 @@ class Game {
 
 const begin: Command = { type: "startQuest", questId: "q" };
 const step: Command = { type: "step" };
+const run: Command = { type: "run" };
 
 describe("stepping", () => {
   it("executes one node at a time until the quest ends", () => {
@@ -283,5 +285,35 @@ describe("linked quests", () => {
     expect(game.quest("other").status).toBe("inactive");
     game.do(step);
     expect(game.at("other")).toEqual(["s"]);
+  });
+});
+
+describe("running", () => {
+  it("runs until the player must act", () => {
+    const game = new Game(graph({ s: start, c: count, d: line }, ["s>c", "c>d"])).do(begin, run);
+    expect(game.at()).toEqual(["d"]);
+    expect(game.do(run).at()).toEqual(["d"]);
+  });
+
+  it("stops endless loops", () => {
+    const game = new Game(graph({ s: start, c: count }, ["s>c", "c>c"])).do(begin, run);
+    expect(game.log.at(-1)!.message).toMatch(/endless loop/);
+  });
+
+  it("plays the sample project from start to finish", () => {
+    const game = new Game(sampleProject).do({ type: "startQuest", questId: "gate" }, run);
+    game.do({ type: "continue", ...game.on("halt", "gate") }, run);
+    game.do({ type: "choose", ...game.on("business", "gate"), optionId: "trade" });
+    game.do({ type: "continue", ...game.on("comeIn", "gate") }, run);
+    expect(game.quest("gate").status).toBe("completed");
+    expect(game.at("hunt")).toEqual(["forest"]);
+
+    game.do({ type: "event", event: { type: "reach", locationId: "forest" } }, run);
+    game.do({ type: "event", event: { type: "pickUp", itemId: "pelt", count: 2 } }, run);
+    expect(game.at("hunt")).toEqual(["defeat", "join"]);
+    const defeat: Command = { type: "event", event: { type: "defeat", characterId: "wolf" } };
+    game.do(defeat, defeat, run);
+    expect(game.quest("hunt").status).toBe("completed");
+    expect(game.state.inventory).toEqual({ pelt: 0, gold: 50 });
   });
 });

@@ -27,6 +27,8 @@ export type Command =
   | { type: "event"; event: WorldEvent }
   /** Completes an objective by hand. The only way to finish a custom one. */
   | { type: "completeObjective"; questId: string; tokenId: number }
+  /** Steps until everything is waiting on the player. */
+  | { type: "run" }
   /** Executes a single node. */
   | { type: "step" };
 
@@ -44,6 +46,8 @@ export interface Result {
 
 /** Thrown when a command does not apply to the current state. */
 export class CommandError extends Error {}
+
+const MAX_RUN_STEPS = 1000;
 
 const findNode = (quest: Quest, nodeId: string) => quest.nodes.find((n) => n.id === nodeId);
 
@@ -124,6 +128,8 @@ class Execution {
         if (!next) throw new CommandError("Everything is waiting on the player");
         return this.step(next);
       }
+      case "run":
+        return this.run();
       case "continue": {
         const { quest, token } = this.waitingOn(command, "dialogue");
         return this.leave(quest, token, OUT);
@@ -186,6 +192,17 @@ class Execution {
       visitedNodes: [start.id],
     };
     this.note("info", `Quest started: ${quest.name}`, quest, start.id);
+  }
+
+  private run() {
+    for (let i = 0; i < MAX_RUN_STEPS; i++) {
+      const next = nextStep(this.project, this.state);
+      if (!next) return;
+      this.step(next);
+    }
+    if (nextStep(this.project, this.state)) {
+      this.note("warning", `Stopped after ${MAX_RUN_STEPS} steps: possible endless loop`);
+    }
   }
 
   private step(next: NextStep) {
