@@ -142,3 +142,74 @@ button:disabled {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.sidebar header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.sidebar li {
+  display: flex;
+  border-radius: 4px;
+}
+
+.sidebar li.current {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.sidebar li button {
+  background: none;
+  border-color: transparent;
+}
+
+.sidebar li input {
+  width: 100%;
+}
+
+.sidebar .quest {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar .icon {
+  padding-inline: 0.4rem;
+  color: var(--muted);
+}
+
+.side-panel label {
+  display: block;
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.side-panel input,
+.side-panel textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  color: var(--text);
+  resize: vertical;
+}
+
+.empty-state {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  height: 100%;
+  text-align: center;
+}
+
+.empty-state div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.placeholder {
+  padding: 1rem;
+}

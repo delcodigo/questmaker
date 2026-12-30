@@ -1,4 +1,10 @@
-import { createProject, parseProject, ProjectFormatError, serializeProject } from "@questmaker/core";
+import {
+  createProject,
+  parseProject,
+  ProjectFormatError,
+  sampleProject,
+  serializeProject,
+} from "@questmaker/core";
 import { isUnsaved, useProject } from "./store/project";
 import { useUi } from "./store/ui";
 
@@ -32,6 +38,10 @@ function confirmReplace(): boolean {
 
 export function newProject() {
   if (confirmReplace()) useProject.getState().load(createProject("Untitled project"));
+}
+
+export function openSample() {
+  if (confirmReplace()) useProject.getState().load(sampleProject);
 }
 
 export async function openFile(file: File) {

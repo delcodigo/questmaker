@@ -1,10 +1,12 @@
 import { useEffect } from "react";
+import { EmptyState } from "./components/EmptyState";
 import { Notice } from "./components/Notice";
 import { SidePanel } from "./components/SidePanel";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { saveProject } from "./files";
 import { useProject } from "./store/project";
+import { useCurrentQuest } from "./store/ui";
 
 function useShortcuts() {
   useEffect(() => {
@@ -24,6 +26,12 @@ function useShortcuts() {
   }, []);
 }
 
+function QuestView() {
+  const quest = useCurrentQuest();
+  if (!quest) return <EmptyState />;
+  return <h1 className="placeholder">{quest.name || "Untitled quest"}</h1>;
+}
+
 export function App() {
   useShortcuts();
   return (
@@ -32,6 +40,7 @@ export function App() {
       <Sidebar />
       <main className="main">
         <Notice />
+        <QuestView />
       </main>
       <SidePanel />
     </div>
