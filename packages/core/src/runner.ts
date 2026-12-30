@@ -2,7 +2,13 @@ import { checkConditions } from "./conditions";
 import { applyEffect } from "./effects";
 import { DEFAULT_ROUTE, type NodeOf, type NodeType, OUT } from "./graph";
 import type { Project, Quest } from "./project";
-import { createQuestState, type GameState, type QuestState, type Token } from "./state";
+import {
+  type Branch,
+  createQuestState,
+  type GameState,
+  type QuestState,
+  type Token,
+} from "./state";
 
 /** Available in every modern runtime, but not part of the ES library types. */
 declare function structuredClone<T>(value: T): T;
@@ -41,6 +47,11 @@ export class CommandError extends Error {}
 
 const findNode = (quest: Quest, nodeId: string) => quest.nodes.find((n) => n.id === nodeId);
 
+const incomingEdges = (quest: Quest, nodeId: string) =>
+  quest.edges.filter((e) => e.target === nodeId);
+
+const isSameBranch = (a: Branch, b: Branch) => a.fork === b.fork && a.edgeId === b.edgeId;
+
 /** Whether a token can move on without anything from the player. */
 export function isReady(state: GameState, quest: Quest, token: Token): boolean {
   const node = findNode(quest, token.nodeId);
@@ -55,6 +66,13 @@ export function isReady(state: GameState, quest: Quest, token: Token): boolean {
       const target = "count" in node.data ? node.data.count : 1;
       if (token.progress >= target) return true;
       return node.data.kind === "collect" && (state.inventory[node.data.itemId] ?? 0) >= target;
+    }
+    case "split":
+      return true;
+    case "join": {
+      if (node.data.mode === "any" || token.via === undefined) return true;
+      const waiting = (state.quests[quest.id]?.tokens ?? []).filter((t) => t.nodeId === node.id);
+      return incomingEdges(quest, node.id).every((e) => waiting.some((t) => t.via === e.id));
     }
     default:
       return false;
@@ -156,7 +174,7 @@ class Execution {
     this.state.quests[quest.id] = {
       ...createQuestState(),
       status: "active",
-      tokens: [{ id: this.state.nextTokenId++, nodeId: start.id, progress: 0 }],
+      tokens: [{ id: this.state.nextTokenId++, nodeId: start.id, progress: 0, branches: [] }],
       visitedNodes: [start.id],
     };
     this.note("info", `Quest started: ${quest.name}`, quest, start.id);
@@ -185,6 +203,10 @@ class Execution {
       case "objective":
         this.note("info", `Objective done: ${node.data.title}`, quest, node.id);
         return this.leave(quest, token, OUT);
+      case "join":
+        return node.data.mode === "all"
+          ? this.joinAll(quest, token)
+          : this.joinAny(quest, token);
       case "end":
         questState.status = node.data.outcome;
         questState.tokens = [];
@@ -211,6 +233,11 @@ class Execution {
       id: this.state.nextTokenId++,
       nodeId: edge.target,
       progress: 0,
+      via: edge.id,
+      branches:
+        edges.length > 1
+          ? [...token.branches, { fork: token.id, edgeId: edge.id }]
+          : token.branches,
     }));
     this.replace(quest, token, moved);
   }
@@ -218,6 +245,37 @@ class Execution {
   private replace(quest: Quest, token: Token, replacements: Token[]) {
     const { tokens } = this.questState(quest);
     tokens.splice(tokens.indexOf(token), 1, ...replacements);
+  }
+
+  /** Merges one token from each incoming edge into a single one. */
+  private joinAll(quest: Quest, token: Token) {
+    const { tokens } = this.questState(quest);
+    let { branches } = token;
+    if (token.via !== undefined) {
+      for (const edge of incomingEdges(quest, token.nodeId)) {
+        if (edge.id === token.via) continue;
+        const other = tokens.find((t) => t.nodeId === token.nodeId && t.via === edge.id);
+        if (!other) continue;
+        branches = branches.filter((b) => other.branches.some((o) => isSameBranch(b, o)));
+        this.replace(quest, other, []);
+      }
+    }
+    token.branches = branches;
+    this.leave(quest, token, OUT);
+  }
+
+  /** Lets the first parallel branch through and absorbs the ones that arrive later. */
+  private joinAny(quest: Quest, token: Token) {
+    const { joinWinners } = this.questState(quest);
+    const winner = joinWinners[token.nodeId] ?? [];
+    // A token that took another way at the same fork is late. One that descends
+    // from the winner has looped back, so it may pass again.
+    const isLate = token.branches.some((b) =>
+      winner.some((w) => w.fork === b.fork && !isSameBranch(w, b)),
+    );
+    if (isLate) return this.replace(quest, token, []);
+    joinWinners[token.nodeId] = token.branches;
+    this.leave(quest, token, OUT);
   }
 
   /** Only objectives that are active when the event happens count it. */

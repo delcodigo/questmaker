@@ -24,6 +24,7 @@ const count: NodeSpec = {
 };
 const end: NodeSpec = { type: "end", data: { outcome: "completed" } };
 const line: NodeSpec = { type: "dialogue", data: { text: "Hi" } };
+const task: NodeSpec = { type: "objective", data: { kind: "custom", title: "Task" } };
 
 /** A one-quest project. Edges are "source>target" or "source:output>target". */
 function graph(nodes: Record<string, NodeSpec>, edges: string[]): Project {
@@ -211,5 +212,57 @@ describe("objectives", () => {
     game.do({ type: "completeObjective", ...game.on("o") }, step);
     expect(game.at()).toEqual(["e"]);
     expect(game.log.at(-1)!.message).toBe("Objective done: Solve the riddle");
+  });
+});
+
+describe("parallel branches", () => {
+  const branches = (mode: "all" | "any") => {
+    const join: NodeSpec = { type: "join", data: { mode } };
+    const split: NodeSpec = { type: "split", data: {} };
+    const nodes = { s: start, x: split, a: task, b: task, j: join, c: count, z: task };
+    const edges = ["s>x", "x>a", "x>b", "a>j", "b>j", "j>c", "c>z"];
+    return new Game(graph(nodes, edges)).do(begin, step, step);
+  };
+  const finish = (game: Game, nodeId: string) =>
+    game.do({ type: "completeObjective", ...game.on(nodeId) }, step);
+
+  it("waits for every branch at an 'all' join", () => {
+    const game = branches("all");
+    expect(game.at()).toEqual(["a", "b"]);
+    finish(game, "a");
+    expect(game.at()).toEqual(["j", "b"]);
+    expect(() => game.do(step)).toThrow(CommandError);
+    finish(game, "b").do(step, step);
+    expect(game.at()).toEqual(["z"]);
+    expect(game.state.variables.count).toBe(1);
+  });
+
+  it("lets only the first branch through an 'any' join", () => {
+    const game = branches("any");
+    finish(game, "a").do(step, step);
+    expect(game.at()).toEqual(["z", "b"]);
+    finish(game, "b").do(step);
+    expect(game.at()).toEqual(["z"]);
+    expect(game.state.variables.count).toBe(1);
+  });
+
+  it("still absorbs late branches from inside a nested split", () => {
+    const split: NodeSpec = { type: "split", data: {} };
+    const join: NodeSpec = { type: "join", data: { mode: "any" } };
+    const nodes = { s: start, x: split, y: split, a: task, b: task, d: task, j: join, z: task };
+    const edges = ["s>x", "x>y", "x>d", "y>a", "y>b", "a>j", "b>j", "d>j", "j>z"];
+    const game = new Game(graph(nodes, edges)).do(begin, step, step, step);
+    for (const nodeId of ["a", "b", "d"]) finish(game, nodeId).do(step);
+    expect(game.at()).toEqual(["z"]);
+  });
+
+  it("lets a loop pass an 'any' join again", () => {
+    const join: NodeSpec = { type: "join", data: { mode: "any" } };
+    const edges = ["s>j", "j>t", "t>j"];
+    const game = new Game(graph({ s: start, j: join, t: task }, edges)).do(begin, step, step);
+    for (let i = 0; i < 3; i++) {
+      finish(game, "t").do(step);
+      expect(game.at()).toEqual(["t"]);
+    }
   });
 });
