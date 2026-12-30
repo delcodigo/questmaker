@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import type { QuestNode } from "./graph";
+import type { ConditionGroup } from "./logic";
+import { createProject, type Project } from "./project";
+import { CommandError, type Command, dispatch, type LogEntry } from "./runner";
+import { createState, type GameState } from "./state";
+
+const always: ConditionGroup = { match: "all", conditions: [] };
+const flagIs = (value: boolean): ConditionGroup => ({
+  match: "all",
+  conditions: [{ type: "variable", variableId: "flag", op: "==", value }],
+});
+
+type NodeSpec = QuestNode extends infer N
+  ? N extends QuestNode
+    ? Pick<N, "type" | "data">
+    : never
+  : never;
+
+const start: NodeSpec = { type: "start", data: { autoStart: false, requires: always } };
+const count: NodeSpec = {
+  type: "action",
+  data: { effects: [{ type: "addToVariable", variableId: "count", amount: 1 }] },
+};
+const end: NodeSpec = { type: "end", data: { outcome: "completed" } };
+
+/** A one-quest project. Edges are "source>target" or "source:output>target". */
+function graph(nodes: Record<string, NodeSpec>, edges: string[]): Project {
+  return {
+    ...createProject("Test"),
+    variables: [
+      { id: "flag", name: "Flag", type: "boolean", default: false },
+      { id: "count", name: "Count", type: "number", default: 0 },
+    ],
+    quests: [
+      {
+        id: "q",
+        name: "Quest",
+        description: "",
+        nodes: Object.entries(nodes).map(
+          ([id, node]) => ({ id, position: { x: 0, y: 0 }, ...node }) as QuestNode,
+        ),
+        edges: edges.map((edge) => {
+          const [from, target] = edge.split(">") as [string, string];
+          const [source, sourceHandle = "out"] = from.split(":") as [string, string?];
+          return { id: edge, source, sourceHandle, target };
+        }),
+      },
+    ],
+  };
+}
+
+class Game {
+  state: GameState;
+  log: LogEntry[] = [];
+
+  constructor(readonly project: Project) {
+    this.state = createState(project);
+  }
+  do(...commands: Command[]) {
+    for (const command of commands) {
+      const result = dispatch(this.project, this.state, command);
+      this.state = result.state;
+      this.log.push(...result.log);
+    }
+    return this;
+  }
+  quest(questId = "q") {
+    return this.state.quests[questId]!;
+  }
+  at(questId = "q") {
+    return this.quest(questId).tokens.map((t) => t.nodeId);
+  }
+  /** Addresses the token on a node. */
+  on(nodeId: string, questId = "q") {
+    return { questId, tokenId: this.quest(questId).tokens.find((t) => t.nodeId === nodeId)!.id };
+  }
+}
+
+const begin: Command = { type: "startQuest", questId: "q" };
+const step: Command = { type: "step" };
+
+describe("stepping", () => {
+  it("executes one node at a time until the quest ends", () => {
+    const game = new Game(graph({ s: start, c: count, e: end }, ["s>c", "c>e"])).do(begin);
+    expect(game.at()).toEqual(["s"]);
+    game.do(step);
+    expect(game.at()).toEqual(["c"]);
+    expect(game.state.variables.count).toBe(0);
+    game.do(step);
+    expect(game.state.variables.count).toBe(1);
+    game.do(step);
+    expect(game.quest()).toMatchObject({
+      status: "completed",
+      tokens: [],
+      visitedNodes: ["s", "c", "e"],
+      visitedEdges: ["s>c", "c>e"],
+    });
+    expect(() => game.do(step)).toThrow(CommandError);
+  });
+
+  it("never modifies the state it is given", () => {
+    const project = graph({ s: start, e: end }, ["s>e"]);
+    const state = createState(project);
+    dispatch(project, state, begin);
+    expect(state).toEqual(createState(project));
+  });
+
+  it("takes the first route that passes, or the default", () => {
+    const routes = (value: boolean): NodeSpec => ({
+      type: "condition",
+      data: {
+        routes: [
+          { id: "a", when: flagIs(value) },
+          { id: "b", when: always },
+        ],
+      },
+    });
+    const edges = ["s>if", "if:a>a", "if:b>b", "if:default>d"];
+    const ends = { a: end, b: end, d: end };
+    const first = new Game(graph({ s: start, if: routes(false), ...ends }, edges));
+    expect(first.do(begin, step, step).at()).toEqual(["a"]);
+    const second = new Game(graph({ s: start, if: routes(true), ...ends }, edges));
+    expect(second.do(begin, step, step).at()).toEqual(["b"]);
+    const none: NodeSpec = { type: "condition", data: { routes: [] } };
+    const fallback = new Game(graph({ s: start, if: none, ...ends }, edges));
+    expect(fallback.do(begin, step, step).at()).toEqual(["d"]);
+  });
+
+  it("refuses to start a quest twice or without its requirements", () => {
+    const game = new Game(graph({ s: start }, [])).do(begin);
+    expect(() => game.do(begin)).toThrow(/already been started/);
+    const locked: NodeSpec = { type: "start", data: { autoStart: false, requires: flagIs(true) } };
+    expect(() => new Game(graph({ s: locked }, [])).do(begin)).toThrow(/not met/);
+  });
+
+  it("warns about dead ends", () => {
+    const game = new Game(graph({ s: start }, [])).do(begin, step);
+    expect(game.at()).toEqual([]);
+    expect(game.log.at(-1)).toMatchObject({ level: "warning", nodeId: "s" });
+  });
+});
