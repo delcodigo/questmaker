@@ -1,6 +1,8 @@
-import type { Project } from "@questmaker/core";
+import { findUsages, type Project, type Usage } from "@questmaker/core";
 import type { ReactNode } from "react";
+import { describeNode } from "../nodeText";
 import { useProject } from "../store/project";
+import { useUi } from "../store/ui";
 
 type ListName = "items" | "characters" | "variables" | "locations";
 type Entry<L extends ListName> = Project[L][number];
@@ -20,17 +22,46 @@ interface Props<L extends ListName> {
   columns: Column<Entry<L>>[];
 }
 
+function UsageList({ usages }: { usages: Usage[] }) {
+  const project = useProject((s) => s.project);
+  const openQuest = useUi((s) => s.openQuest);
+  if (usages.length === 0) return <span className="muted">Not used</span>;
+  return (
+    <details>
+      <summary>
+        {usages.length} {usages.length === 1 ? "node" : "nodes"}
+      </summary>
+      <ul>
+        {usages.map(({ questId, nodeId }) => {
+          const quest = project.quests.find((q) => q.id === questId)!;
+          const node = quest.nodes.find((n) => n.id === nodeId)!;
+          return (
+            <li key={`${questId}/${nodeId}`}>
+              <button className="link" onClick={() => openQuest(questId)}>
+                {quest.name}: {describeNode(project, node)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
 /** An editable table of one kind of definition. */
 export function DefinitionTab<L extends ListName>(props: Props<L>) {
   const { list, title, noun, hint, create, columns } = props;
-  const entries = useProject((s) => s.project[list]) as Entry<L>[];
+  const project = useProject((s) => s.project);
+  const entries = project[list] as Entry<L>[];
   const update = useProject((s) => s.update);
 
   const updateList = (recipe: (entries: Entry<L>[]) => void, mergeKey?: string) =>
     update((project) => recipe(project[list] as Entry<L>[]), mergeKey);
 
-  const remove = (entry: Entry<L>) => {
-    if (!window.confirm(`Delete "${entry.name}"?`)) return;
+  const remove = (entry: Entry<L>, usages: Usage[]) => {
+    const warning =
+      usages.length > 0 ? ` ${usages.length} node(s) use it and will need a replacement.` : "";
+    if (!window.confirm(`Delete "${entry.name}"?${warning}`)) return;
     updateList((draft) => {
       draft.splice(
         draft.findIndex((e) => e.id === entry.id),
@@ -60,11 +91,13 @@ export function DefinitionTab<L extends ListName>(props: Props<L>) {
               {columns.map((c) => (
                 <th key={c.header}>{c.header}</th>
               ))}
+              <th>Used in</th>
               <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
             {entries.map((entry) => {
+              const usages = findUsages(project, list, entry.id);
               const edit = (field: string) => (recipe: (entry: Entry<L>) => void) =>
                 updateList(
                   (draft) => recipe(draft.find((e) => e.id === entry.id)!),
@@ -88,7 +121,10 @@ export function DefinitionTab<L extends ListName>(props: Props<L>) {
                     <td key={c.header}>{c.render(entry, edit(c.header))}</td>
                   ))}
                   <td>
-                    <button aria-label={`Delete ${entry.name}`} onClick={() => remove(entry)}>
+                    <UsageList usages={usages} />
+                  </td>
+                  <td>
+                    <button aria-label={`Delete ${entry.name}`} onClick={() => remove(entry, usages)}>
                       Delete
                     </button>
                   </td>

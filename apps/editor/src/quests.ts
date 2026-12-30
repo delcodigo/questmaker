@@ -1,4 +1,4 @@
-import type { Quest } from "@questmaker/core";
+import { findUsages, type Quest } from "@questmaker/core";
 import { useProject } from "./store/project";
 import { useUi } from "./store/ui";
 
@@ -43,7 +43,9 @@ export function deleteQuest(questId: string) {
   const { project, update } = useProject.getState();
   const quest = project.quests.find((q) => q.id === questId);
   if (!quest) return;
-  if (!window.confirm(`Delete "${quest.name}"?`)) return;
+  const usages = findUsages(project, "quests", questId).filter((u) => u.questId !== questId);
+  const warning = usages.length > 0 ? ` Other quests check it in ${usages.length} node(s).` : "";
+  if (!window.confirm(`Delete "${quest.name}"?${warning}`)) return;
   update((draft) => {
     draft.quests = draft.quests.filter((q) => q.id !== questId);
   });

@@ -275,3 +275,28 @@ button:disabled {
   height: 2rem;
   padding: 0.15rem;
 }
+
+.definitions summary,
+.definitions td > .muted {
+  display: list-item;
+  list-style-position: inside;
+  padding: 0.35rem 0;
+  white-space: nowrap;
+}
+
+.definitions td > .muted {
+  display: block;
+}
+
+.definitions details ul {
+  list-style: none;
+}
+
+.link {
+  padding: 0.15rem 0;
+  background: none;
+  border: none;
+  color: #c9a3ea;
+  text-align: left;
+  text-decoration: underline;
+}
