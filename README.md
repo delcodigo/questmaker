@@ -74,3 +74,7 @@ on its own and reused outside the editor.
 - Is this for one game or a general tool?
 - Does player state need built-in stats, or are number variables enough?
 - After stepping back and making a change, is the old future discarded or kept for comparison?
+
+## License
+
+[MIT](LICENSE)
