@@ -82,7 +82,8 @@ export function isReady(state: GameState, quest: Quest, token: Token): boolean {
 export interface NextStep {
   questId: string;
   nodeId: string;
-  tokenId: number;
+  /** Absent when the step is to start the quest automatically. */
+  tokenId?: number;
 }
 
 /** What "step" would execute, or undefined if everything is waiting on the player. */
@@ -90,6 +91,13 @@ export function nextStep(project: Project, state: GameState): NextStep | undefin
   for (const quest of project.quests) {
     const token = state.quests[quest.id]?.tokens.find((t) => isReady(state, quest, t));
     if (token) return { questId: quest.id, nodeId: token.nodeId, tokenId: token.id };
+  }
+  for (const quest of project.quests) {
+    if ((state.quests[quest.id]?.status ?? "inactive") !== "inactive") continue;
+    const start = quest.nodes.find((n) => n.type === "start");
+    if (start?.data.autoStart && checkConditions(state, start.data.requires)) {
+      return { questId: quest.id, nodeId: start.id };
+    }
   }
   return undefined;
 }
@@ -182,6 +190,7 @@ class Execution {
 
   private step(next: NextStep) {
     const quest = this.quest(next.questId);
+    if (next.tokenId === undefined) return this.startQuest(quest);
     const questState = this.questState(quest);
     const token = questState.tokens.find((t) => t.id === next.tokenId)!;
     const node = findNode(quest, token.nodeId);

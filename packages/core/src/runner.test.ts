@@ -266,3 +266,22 @@ describe("parallel branches", () => {
     }
   });
 });
+
+describe("linked quests", () => {
+  it("starts a quest automatically when another sets its flag", () => {
+    const set: NodeSpec = {
+      type: "action",
+      data: { effects: [{ type: "setVariable", variableId: "flag", value: true }] },
+    };
+    const auto: NodeSpec = { type: "start", data: { autoStart: true, requires: flagIs(true) } };
+    const project = graph({ s: start, set }, ["s>set"]);
+    const other = graph({ s: auto, d: line }, ["s>d"]).quests[0]!;
+    project.quests.push({ ...other, id: "other" });
+    const game = new Game(project).do(begin, step);
+    expect(() => new Game(project).do(step)).toThrow(CommandError);
+    game.do(step);
+    expect(game.quest("other").status).toBe("inactive");
+    game.do(step);
+    expect(game.at("other")).toEqual(["s"]);
+  });
+});
