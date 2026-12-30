@@ -1,10 +1,15 @@
-import { FORMAT_VERSION } from "@questmaker/core";
+import { SidePanel } from "./components/SidePanel";
+import { Sidebar } from "./components/Sidebar";
+import { TopBar } from "./components/TopBar";
 
 export function App() {
   return (
-    <main>
-      <h1>Questmaker</h1>
-      <p>Project format v{FORMAT_VERSION}</p>
-    </main>
+    <div className="app">
+      <TopBar />
+      <Sidebar />
+      <main className="main">
+      </main>
+      <SidePanel />
+    </div>
   );
 }
