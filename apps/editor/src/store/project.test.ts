@@ -1,8 +1,12 @@
 import { createProject } from "@questmaker/core";
-import { beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useProject } from "./project";
 
-beforeEach(() => useProject.setState({ project: createProject("Test") }));
+beforeEach(() => {
+  vi.useFakeTimers();
+  useProject.setState(useProject.getInitialState(), true);
+});
+afterEach(() => vi.useRealTimers());
 
 const store = () => useProject.getState();
 const rename = (name: string, mergeKey?: string) =>
@@ -16,4 +20,44 @@ it("updates without modifying the previous project", () => {
   rename("Renamed");
   expect(store().project.name).toBe("Renamed");
   expect(before.name).toBe(name);
+});
+
+describe("history", () => {
+  it("undoes and redoes", () => {
+    rename("A");
+    rename("B");
+    store().undo();
+    expect(store().project.name).toBe("A");
+    store().redo();
+    expect(store().project.name).toBe("B");
+    store().redo();
+    expect(store().project.name).toBe("B");
+  });
+
+  it("drops the redo steps after a new edit", () => {
+    rename("A");
+    store().undo();
+    rename("B");
+    expect(store().future).toEqual([]);
+  });
+
+  it("ignores edits that change nothing", () => {
+    rename(store().project.name);
+    expect(store().past).toEqual([]);
+  });
+
+  it("merges quick edits with the same key only", () => {
+    rename("A", "name");
+    rename("AB", "name");
+    expect(store().past).toHaveLength(1);
+    vi.advanceTimersByTime(5000);
+    rename("ABC", "name");
+    expect(store().past).toHaveLength(2);
+    rename("ABCD", "other");
+    expect(store().past).toHaveLength(3);
+    store().undo();
+    rename("X", "other");
+    store().undo();
+    expect(store().project.name).toBe("ABC");
+  });
 });
