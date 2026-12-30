@@ -10,10 +10,15 @@ interface ProjectStore {
   past: Project[];
   future: Project[];
   lastEdit?: { key: string; time: number };
+  /** The project as last written to or read from a file. */
+  saved: Project;
   /** Quick successive edits with the same mergeKey, such as typing, undo as one. */
   update(recipe: (project: Project) => void, mergeKey?: string): void;
   undo(): void;
   redo(): void;
+  /** Replaces the project. This can be undone too. */
+  load(project: Project): void;
+  markSaved(): void;
 }
 
 const initial = createProject("Untitled project");
@@ -22,6 +27,7 @@ export const useProject = create<ProjectStore>()((set) => ({
   project: initial,
   past: [],
   future: [],
+  saved: initial,
 
   update: (recipe, mergeKey) =>
     set((s) => {
@@ -58,4 +64,17 @@ export const useProject = create<ProjectStore>()((set) => ({
       if (!project) return s;
       return { project, past: [...s.past, s.project], future, lastEdit: undefined };
     }),
+
+  load: (project) =>
+    set((s) => ({
+      project,
+      saved: project,
+      past: [...s.past, s.project].slice(-HISTORY_LIMIT),
+      future: [],
+      lastEdit: undefined,
+    })),
+
+  markSaved: () => set((s) => ({ saved: s.project })),
 }));
+
+export const isUnsaved = (s: ProjectStore) => s.project !== s.saved;

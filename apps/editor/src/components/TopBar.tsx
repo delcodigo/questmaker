@@ -1,4 +1,6 @@
-import { useProject } from "../store/project";
+import { useRef } from "react";
+import { newProject, openFile, saveProject } from "../files";
+import { isUnsaved, useProject } from "../store/project";
 
 export function TopBar() {
   const name = useProject((s) => s.project.name);
@@ -6,6 +8,8 @@ export function TopBar() {
   const canUndo = useProject((s) => s.past.length > 0);
   const canRedo = useProject((s) => s.future.length > 0);
   const { undo, redo } = useProject.getState();
+  const unsaved = useProject(isUnsaved);
+  const fileInput = useRef<HTMLInputElement>(null);
   return (
     <header className="topbar">
       <strong className="brand">Questmaker</strong>
@@ -20,6 +24,25 @@ export function TopBar() {
           }, "project.name");
         }}
       />
+      {unsaved && (
+        <span className="unsaved" title="There are changes that are not in a saved file">
+          Unsaved
+        </span>
+      )}
+      <button onClick={newProject}>New</button>
+      <button onClick={() => fileInput.current?.click()}>Open</button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = ""; // Lets the same file be opened again.
+          if (file) void openFile(file);
+        }}
+      />
+      <button onClick={saveProject}>Save</button>
       <button onClick={undo} disabled={!canUndo}>
         Undo
       </button>

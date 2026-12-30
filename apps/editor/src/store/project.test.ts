@@ -1,6 +1,6 @@
 import { createProject } from "@questmaker/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useProject } from "./project";
+import { isUnsaved, useProject } from "./project";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -60,4 +60,18 @@ describe("history", () => {
     store().undo();
     expect(store().project.name).toBe("ABC");
   });
+});
+
+it("tracks whether changes are saved, and can undo loading a project", () => {
+  expect(isUnsaved(store())).toBe(false);
+  rename("Mine");
+  expect(isUnsaved(store())).toBe(true);
+  store().markSaved();
+  expect(isUnsaved(store())).toBe(false);
+
+  store().load(createProject("Other"));
+  expect(isUnsaved(store())).toBe(false);
+  store().undo();
+  expect(store().project.name).toBe("Mine");
+  expect(isUnsaved(store())).toBe(true);
 });

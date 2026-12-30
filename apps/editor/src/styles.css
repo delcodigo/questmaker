@@ -97,6 +97,11 @@ button:disabled {
   margin-right: 0.5rem;
 }
 
+.unsaved {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .sidebar,
 .side-panel {
   padding: 0.75rem;
@@ -117,4 +122,23 @@ button:disabled {
   position: relative;
   min-width: 0;
   overflow: auto;
+}
+
+.notice {
+  position: absolute;
+  inset: 0.75rem 0.75rem auto;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: #4a2326;
+  border: 1px solid #a3494f;
+  border-radius: 6px;
+}
+
+.notice p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
