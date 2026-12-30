@@ -6,6 +6,7 @@ import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { CharactersTab } from "./definitions/CharactersTab";
 import { ItemsTab } from "./definitions/ItemsTab";
+import { LocationsTab } from "./definitions/LocationsTab";
 import { VariablesTab } from "./definitions/VariablesTab";
 import { saveProject } from "./files";
 import { useProject } from "./store/project";
@@ -48,6 +49,7 @@ export function App() {
         {view === "items" && <ItemsTab />}
         {view === "characters" && <CharactersTab />}
         {view === "variables" && <VariablesTab />}
+        {view === "locations" && <LocationsTab />}
       </main>
       {view === "quests" && <SidePanel />}
     </div>

@@ -7,6 +7,7 @@ export const VIEWS = [
   { id: "items", label: "Items" },
   { id: "characters", label: "Characters" },
   { id: "variables", label: "Variables" },
+  { id: "locations", label: "Locations" },
 ] as const;
 
 export type View = (typeof VIEWS)[number]["id"];
