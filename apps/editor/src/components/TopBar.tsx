@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { newProject, openFile, saveProject } from "../files";
 import { isUnsaved, useProject } from "../store/project";
+import { useUi, VIEWS } from "../store/ui";
 
 export function TopBar() {
   const name = useProject((s) => s.project.name);
@@ -10,6 +11,8 @@ export function TopBar() {
   const { undo, redo } = useProject.getState();
   const unsaved = useProject(isUnsaved);
   const fileInput = useRef<HTMLInputElement>(null);
+  const view = useUi((s) => s.view);
+  const setView = useUi((s) => s.setView);
   return (
     <header className="topbar">
       <strong className="brand">Questmaker</strong>
@@ -49,6 +52,13 @@ export function TopBar() {
       <button onClick={redo} disabled={!canRedo}>
         Redo
       </button>
+      <nav className="tabs">
+        {VIEWS.map(({ id, label }) => (
+          <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
     </header>
   );
 }

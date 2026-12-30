@@ -4,9 +4,10 @@ import { Notice } from "./components/Notice";
 import { SidePanel } from "./components/SidePanel";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
+import { ItemsTab } from "./definitions/ItemsTab";
 import { saveProject } from "./files";
 import { useProject } from "./store/project";
-import { useCurrentQuest } from "./store/ui";
+import { useCurrentQuest, useUi } from "./store/ui";
 
 function useShortcuts() {
   useEffect(() => {
@@ -34,15 +35,17 @@ function QuestView() {
 
 export function App() {
   useShortcuts();
+  const view = useUi((s) => s.view);
   return (
     <div className="app">
       <TopBar />
       <Sidebar />
       <main className="main">
         <Notice />
-        <QuestView />
+        {view === "quests" && <QuestView />}
+        {view === "items" && <ItemsTab />}
       </main>
-      <SidePanel />
+      {view === "quests" && <SidePanel />}
     </div>
   );
 }

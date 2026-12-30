@@ -2,16 +2,27 @@ import type { Quest } from "@questmaker/core";
 import { create } from "zustand";
 import { useProject } from "./project";
 
+export const VIEWS = [
+  { id: "quests", label: "Quests" },
+  { id: "items", label: "Items" },
+] as const;
+
+export type View = (typeof VIEWS)[number]["id"];
+
 interface UiStore {
   notice?: string;
   setNotice(notice: string | undefined): void;
   questId?: string;
+  view: View;
+  setView(view: View): void;
   openQuest(questId: string): void;
 }
 
 export const useUi = create<UiStore>()((set) => ({
   setNotice: (notice) => set({ notice }),
-  openQuest: (questId) => set({ questId }),
+  view: "quests",
+  setView: (view) => set({ view }),
+  openQuest: (questId) => set({ questId, view: "quests" }),
 }));
 
 /** The open quest. Falls back to the first one, since undo can remove any quest. */
