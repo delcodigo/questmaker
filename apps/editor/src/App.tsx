@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { QuestCanvas } from "./canvas/QuestCanvas";
 import { EmptyState } from "./components/EmptyState";
 import { Notice } from "./components/Notice";
 import { SidePanel } from "./components/SidePanel";
@@ -33,7 +34,7 @@ function useShortcuts() {
 function QuestView() {
   const quest = useCurrentQuest();
   if (!quest) return <EmptyState />;
-  return <h1 className="placeholder">{quest.name || "Untitled quest"}</h1>;
+  return <QuestCanvas key={quest.id} quest={quest} />;
 }
 
 export function App() {

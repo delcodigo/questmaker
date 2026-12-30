@@ -225,10 +225,6 @@ button:disabled {
   gap: 0.5rem;
 }
 
-.placeholder {
-  padding: 1rem;
-}
-
 .definitions {
   padding: 1.25rem;
 }
@@ -299,4 +295,16 @@ button:disabled {
   color: #c9a3ea;
   text-align: left;
   text-decoration: underline;
+}
+
+.canvas {
+  position: relative;
+  height: 100%;
+}
+
+.react-flow {
+  --xy-minimap-background-color: var(--panel);
+  --xy-minimap-mask-background-color: #0008;
+  --xy-minimap-node-background-color: #5a5a66;
+  --xy-attribution-background-color: transparent;
 }
