@@ -1,6 +1,6 @@
 import { checkConditions } from "./conditions";
 import { applyEffect } from "./effects";
-import { DEFAULT_ROUTE, OUT } from "./graph";
+import { DEFAULT_ROUTE, type NodeOf, type NodeType, OUT } from "./graph";
 import type { Project, Quest } from "./project";
 import { createQuestState, type GameState, type QuestState, type Token } from "./state";
 
@@ -9,6 +9,8 @@ declare function structuredClone<T>(value: T): T;
 
 export type Command =
   | { type: "startQuest"; questId: string }
+  | { type: "continue"; questId: string; tokenId: number }
+  | { type: "choose"; questId: string; tokenId: number; optionId: string }
   /** Executes a single node. */
   | { type: "step" };
 
@@ -59,6 +61,10 @@ export function nextStep(project: Project, state: GameState): NextStep | undefin
   return undefined;
 }
 
+export function availableOptions(state: GameState, node: NodeOf<"choice">) {
+  return node.data.options.filter((o) => !o.when || checkConditions(state, o.when));
+}
+
 /** Executes commands against a state it is free to modify. */
 class Execution {
   readonly log: LogEntry[] = [];
@@ -77,6 +83,17 @@ class Execution {
         if (!next) throw new CommandError("Everything is waiting on the player");
         return this.step(next);
       }
+      case "continue": {
+        const { quest, token } = this.waitingOn(command, "dialogue");
+        return this.leave(quest, token, OUT);
+      }
+      case "choose": {
+        const { quest, token, node } = this.waitingOn(command, "choice");
+        if (!availableOptions(this.state, node).some((o) => o.id === command.optionId)) {
+          throw new CommandError(`Option "${command.optionId}" is not available`);
+        }
+        return this.leave(quest, token, command.optionId);
+      }
     }
   }
 
@@ -92,6 +109,17 @@ class Execution {
 
   private questState(quest: Quest): QuestState {
     return (this.state.quests[quest.id] ??= createQuestState());
+  }
+
+  /** The given token and its node, which must be of the expected type. */
+  private waitingOn<T extends NodeType>(at: { questId: string; tokenId: number }, type: T) {
+    const quest = this.quest(at.questId);
+    const token = this.questState(quest).tokens.find((t) => t.id === at.tokenId);
+    const node = token && findNode(quest, token.nodeId);
+    if (!token || node?.type !== type) {
+      throw new CommandError(`Token ${at.tokenId} is not waiting on a ${type} node`);
+    }
+    return { quest, token, node: node as NodeOf<T> };
   }
 
   private startQuest(quest: Quest) {

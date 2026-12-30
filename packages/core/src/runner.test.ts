@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { QuestNode } from "./graph";
 import type { ConditionGroup } from "./logic";
 import { createProject, type Project } from "./project";
-import { CommandError, type Command, dispatch, type LogEntry } from "./runner";
+import { availableOptions, CommandError, type Command, dispatch, type LogEntry } from "./runner";
 import { createState, type GameState } from "./state";
 
 const always: ConditionGroup = { match: "all", conditions: [] };
@@ -23,6 +23,7 @@ const count: NodeSpec = {
   data: { effects: [{ type: "addToVariable", variableId: "count", amount: 1 }] },
 };
 const end: NodeSpec = { type: "end", data: { outcome: "completed" } };
+const line: NodeSpec = { type: "dialogue", data: { text: "Hi" } };
 
 /** A one-quest project. Edges are "source>target" or "source:output>target". */
 function graph(nodes: Record<string, NodeSpec>, edges: string[]): Project {
@@ -138,5 +139,35 @@ describe("stepping", () => {
     const game = new Game(graph({ s: start }, [])).do(begin, step);
     expect(game.at()).toEqual([]);
     expect(game.log.at(-1)).toMatchObject({ level: "warning", nodeId: "s" });
+  });
+});
+
+describe("dialogue", () => {
+  it("waits for the player to continue", () => {
+    const game = new Game(graph({ s: start, d: line, e: end }, ["s>d", "d>e"])).do(begin, step);
+    expect(() => game.do(step)).toThrow(/waiting on the player/);
+    game.do({ type: "continue", ...game.on("d") });
+    expect(game.at()).toEqual(["e"]);
+  });
+
+  it("only allows choices whose conditions pass", () => {
+    const choice: NodeSpec = {
+      type: "choice",
+      data: {
+        options: [
+          { id: "yes", text: "Yes", when: flagIs(true) },
+          { id: "no", text: "No" },
+        ],
+      },
+    };
+    const edges = ["s>c", "c:yes>y", "c:no>n"];
+    const project = graph({ s: start, c: choice, y: end, n: end }, edges);
+    const game = new Game(project).do(begin, step);
+    const node = project.quests[0]!.nodes.find((n) => n.type === "choice")!;
+    expect(availableOptions(game.state, node).map((o) => o.id)).toEqual(["no"]);
+    const at = game.on("c");
+    expect(() => game.do({ type: "choose", ...at, optionId: "yes" })).toThrow(/not available/);
+    expect(() => game.do({ type: "continue", ...at })).toThrow(CommandError);
+    expect(game.do({ type: "choose", ...at, optionId: "no" }).at()).toEqual(["n"]);
   });
 });
