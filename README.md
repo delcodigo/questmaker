@@ -4,9 +4,11 @@ A visual quest designer. Lay out objectives, dialogue, and branching choices on 
 infinite canvas, then playtest them with a debugger that can step forward, step
 back, and change the player's state at any point.
 
-> **Status:** early scaffolding. The features below are planned, not built yet.
+> **Status:** in development. The definition tabs, the quest runner, and adding,
+> moving, and deleting nodes work. Connecting nodes, editing their contents, and the
+> playtest debugger are not in the editor yet.
 
-## Planned features
+## Features
 
 ### Quest canvas
 
