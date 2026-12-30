@@ -269,3 +269,9 @@ button:disabled {
   height: 1.1rem;
   margin: 0.45rem 0;
 }
+
+.definitions input[type="color"] {
+  width: 3rem;
+  height: 2rem;
+  padding: 0.15rem;
+}

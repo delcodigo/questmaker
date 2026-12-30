@@ -5,6 +5,7 @@ import { useProject } from "./project";
 export const VIEWS = [
   { id: "quests", label: "Quests" },
   { id: "items", label: "Items" },
+  { id: "characters", label: "Characters" },
 ] as const;
 
 export type View = (typeof VIEWS)[number]["id"];

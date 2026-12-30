@@ -4,6 +4,7 @@ import { Notice } from "./components/Notice";
 import { SidePanel } from "./components/SidePanel";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
+import { CharactersTab } from "./definitions/CharactersTab";
 import { ItemsTab } from "./definitions/ItemsTab";
 import { saveProject } from "./files";
 import { useProject } from "./store/project";
@@ -44,6 +45,7 @@ export function App() {
         <Notice />
         {view === "quests" && <QuestView />}
         {view === "items" && <ItemsTab />}
+        {view === "characters" && <CharactersTab />}
       </main>
       {view === "quests" && <SidePanel />}
     </div>
