@@ -1,4 +1,5 @@
 import { findUsages, type Quest } from "@questmaker/core";
+import { createNode } from "./canvas/createNode";
 import { useProject } from "./store/project";
 import { useUi } from "./store/ui";
 
@@ -7,14 +8,7 @@ export function createQuest(name: string): Quest {
     id: crypto.randomUUID(),
     name,
     description: "",
-    nodes: [
-      {
-        id: crypto.randomUUID(),
-        type: "start",
-        position: { x: 0, y: 0 },
-        data: { autoStart: false, requires: { match: "all", conditions: [] } },
-      },
-    ],
+    nodes: [createNode("start", { x: 0, y: 0 })],
     edges: [],
   };
 }

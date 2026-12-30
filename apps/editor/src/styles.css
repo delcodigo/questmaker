@@ -371,3 +371,45 @@ button:disabled {
   --color: #2f7048;
   fill: #2f7048;
 }
+
+.react-flow__node.selected .quest-node {
+  outline: 2px solid #b98ae0;
+  outline-offset: 2px;
+}
+
+.react-flow .react-flow__edge.selected .react-flow__edge-path {
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.node-menu {
+  position: absolute;
+  z-index: 10;
+  width: 11rem;
+  max-height: 100%;
+  padding: 0.4rem;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px #0009;
+}
+
+.node-menu h3 {
+  padding: 0.35rem 0.6rem 0.15rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.node-menu button {
+  display: block;
+  width: 100%;
+  background: none;
+  border-color: transparent;
+  text-align: left;
+}
+
+.node-menu button:hover:not(:disabled) {
+  background: var(--raised);
+}
