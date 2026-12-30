@@ -18,14 +18,18 @@ interface UiStore {
   questId?: string;
   view: View;
   setView(view: View): void;
-  openQuest(questId: string): void;
+  /** A node the canvas should bring into view once it can. */
+  focusNodeId?: string;
+  clearFocus(): void;
+  openQuest(questId: string, focusNodeId?: string): void;
 }
 
 export const useUi = create<UiStore>()((set) => ({
   setNotice: (notice) => set({ notice }),
   view: "quests",
   setView: (view) => set({ view }),
-  openQuest: (questId) => set({ questId, view: "quests" }),
+  clearFocus: () => set({ focusNodeId: undefined }),
+  openQuest: (questId, focusNodeId) => set({ questId, focusNodeId, view: "quests" }),
 }));
 
 /** The open quest. Falls back to the first one, since undo can remove any quest. */

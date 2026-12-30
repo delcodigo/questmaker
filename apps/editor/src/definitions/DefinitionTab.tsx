@@ -37,7 +37,7 @@ function UsageList({ usages }: { usages: Usage[] }) {
           const node = quest.nodes.find((n) => n.id === nodeId)!;
           return (
             <li key={`${questId}/${nodeId}`}>
-              <button className="link" onClick={() => openQuest(questId)}>
+              <button className="link" onClick={() => openQuest(questId, nodeId)}>
                 {quest.name}: {describeNode(project, node)}
               </button>
             </li>

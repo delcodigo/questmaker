@@ -308,3 +308,66 @@ button:disabled {
   --xy-minimap-node-background-color: #5a5a66;
   --xy-attribution-background-color: transparent;
 }
+
+.quest-node {
+  --color: #5a5a66;
+  width: 220px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.quest-node header,
+.quest-node .row {
+  position: relative;
+  padding: 0.35rem 0.6rem;
+}
+
+.quest-node header {
+  background: var(--color);
+  border-radius: 5px 5px 0 0;
+  font-weight: 600;
+}
+
+.quest-node .row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.quest-node .row span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.quest-node .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  background: #e8b93c;
+  border-color: var(--bg);
+}
+
+.react-flow .react-flow__edge-path {
+  stroke: #c9a040;
+  stroke-width: 2;
+}
+
+.node-dialogue,
+.node-choice {
+  --color: #7a3fae;
+  fill: #7a3fae;
+}
+
+.node-objective,
+.node-action {
+  --color: #24698f;
+  fill: #24698f;
+}
+
+.node-start,
+.node-end {
+  --color: #2f7048;
+  fill: #2f7048;
+}
